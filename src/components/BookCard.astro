@@ -1,0 +1,275 @@
+---
+// BookAuthority-style rich card: rank, "best for", a top quote from
+// quotes.elhellal.com, cover, author (→ biographies.elhellal.com), year,
+// category tags, award badge, the full summary and the CTAs.
+import {
+    type Book,
+    authorUrl,
+    authorImage,
+    bioUrl,
+    bookQuotesUrl,
+    quotesOf,
+    categoriesOf,
+    categoryUrl,
+    fmt,
+} from "../lib/catalog";
+
+interface Props {
+    book: Book;
+    rank?: number;
+    headingLevel?: "h2" | "h3";
+}
+const { book, rank, headingLevel = "h3" } = Astro.props;
+const H = headingLevel;
+const aUrl = authorUrl(book.authorSlug);
+const bUrl = bioUrl(book.authorSlug);
+const avatar = authorImage(book.authorSlug);
+const qUrl = bookQuotesUrl(book);
+const q = quotesOf(book);
+const topQuote = q?.top[0];
+const tags = categoriesOf(book).filter((c) => c.slug !== "award-winning");
+const quotesLabel = q ? (q.count <= 10 ? `${fmt(q.count)} اقتباسات` : `${fmt(q.count)} اقتباساً`) : "";
+---
+
+<article class="bc">
+    <a href={`/${book.slug}/`} class="bc-cover" tabindex="-1" aria-hidden="true">
+        <img src={book.cover} alt="" loading="lazy" width="150" height="225" />
+    </a>
+
+    <div class="bc-body">
+        <p class="bc-best"><strong>الأنسب:</strong> {book.whoShouldRead}</p>
+
+        <H class="bc-title">
+            <a href={`/${book.slug}/`}>
+                {rank !== undefined && <span class="bc-rank">{fmt(rank)}.</span>}
+                {book.title}
+            </a>
+        </H>
+
+        <p class="bc-author">
+            {avatar && <img src={avatar} alt="" width="28" height="28" loading="lazy" onerror="this.remove()" />}
+            <span>
+                بقلم{" "}
+                {aUrl ? <a href={aUrl}>{book.author}</a> : book.author}
+                {bUrl && <a href={bUrl} class="bc-bio">السيرة</a>}
+            </span>
+        </p>
+
+        <p class="bc-meta">
+            {book.year && <span>{book.year}</span>}
+            {tags.map((c) => (
+                <a href={categoryUrl(c)} class="bc-tag">{c.name}</a>
+            ))}
+        </p>
+
+        {book.award && <p class="bc-award">🏆 {book.award}</p>}
+
+        <p class="bc-summary">{book.summary}</p>
+
+        {topQuote && qUrl && (
+            <figure class="bc-quote">
+                <blockquote>«{topQuote.text}»</blockquote>
+                <figcaption>
+                    <a href={qUrl}>من اقتباسات الكتاب على الهلال</a>
+                    {topQuote.likes > 0 && <span> · {fmt(topQuote.likes)} إعجاب على Goodreads</span>}
+                </figcaption>
+            </figure>
+        )}
+
+        <div class="bc-ctas">
+            <a href={`/${book.slug}/`} class="bc-btn bc-primary">اقرأ الملخص الكامل</a>
+            {qUrl && <a href={qUrl} class="bc-btn">{quotesLabel} من الكتاب</a>}
+            {bUrl && <a href={bUrl} class="bc-btn">سيرة {book.author}</a>}
+        </div>
+    </div>
+</article>
+
+<style>
+    .bc {
+        display: grid;
+        grid-template-columns: 150px minmax(0, 1fr);
+        gap: var(--spacing-06);
+        padding: var(--spacing-06);
+        border-radius: 12px;
+        background-color: #111111;
+        box-shadow:
+            0px 0px 0px 0.5px rgba(255, 255, 255, 0.08),
+            0px 4px 16px rgba(0, 0, 0, 0.4);
+    }
+    .bc-cover img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 2 / 3;
+        object-fit: cover;
+        border-radius: 8px;
+        background-color: #1a1a1a;
+        box-shadow: 0px 0px 0px 0.5px rgba(255, 255, 255, 0.1);
+    }
+    .bc-body {
+        display: flex;
+        flex-direction: column;
+        gap: var(--spacing-03);
+        min-width: 0;
+    }
+    .bc-best {
+        margin: 0;
+        font-family: var(--monospace);
+        font-size: 12px;
+        line-height: 1.6;
+        color: #ff7a40;
+    }
+    .bc-title {
+        margin: 0;
+        font-size: 1.35rem;
+        line-height: 1.4;
+    }
+    .bc-title a {
+        color: var(--content-primary);
+        text-decoration: none;
+    }
+    .bc-title a:hover {
+        color: var(--accent);
+    }
+    .bc-rank {
+        color: var(--accent);
+        margin-inline-end: 0.35em;
+    }
+    .bc-author {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: var(--spacing-02);
+        color: var(--content-secondary);
+        font-size: var(--desktop-body-sm);
+    }
+    .bc-author img {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        object-fit: cover;
+        flex: none;
+    }
+    .bc-author a {
+        color: var(--content-primary);
+    }
+    .bc-author a:hover {
+        color: var(--accent);
+    }
+    .bc-author .bc-bio {
+        margin-inline-start: var(--spacing-02);
+        font-family: var(--monospace);
+        font-size: 11px;
+        color: var(--accent);
+    }
+    .bc-meta {
+        margin: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        font-family: var(--monospace);
+        font-size: 11px;
+        color: var(--content-secondary);
+    }
+    .bc-tag {
+        padding: 1px 8px;
+        border-radius: 4px;
+        border: 0.5px solid var(--border-muted);
+        color: var(--content-secondary);
+        text-decoration: none;
+    }
+    .bc-tag:hover {
+        color: var(--accent);
+        border-color: var(--accent);
+    }
+    .bc-award {
+        margin: 0;
+        align-self: flex-start;
+        font-family: var(--monospace);
+        font-size: 11px;
+        line-height: 1.5;
+        padding: 2px 8px;
+        border-radius: 4px;
+        background: rgba(255, 80, 0, 0.2);
+        color: #ff7a40;
+        border: 0.5px solid rgba(255, 80, 0, 0.3);
+    }
+    .bc-summary {
+        margin: 0;
+        line-height: 1.9;
+        color: var(--content-primary);
+    }
+    .bc-quote {
+        margin: 0;
+        padding: var(--spacing-04);
+        border-inline-start: 2px solid var(--accent);
+        background: rgba(255, 255, 255, 0.03);
+        border-radius: 0 8px 8px 0;
+    }
+    .bc-quote blockquote {
+        margin: 0;
+        line-height: 1.9;
+        color: var(--content-secondary);
+    }
+    .bc-quote figcaption {
+        margin-top: var(--spacing-02);
+        font-family: var(--monospace);
+        font-size: 11px;
+        color: var(--content-secondary-alt);
+    }
+    .bc-quote figcaption a {
+        color: var(--accent);
+    }
+    .bc-ctas {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--spacing-02);
+        margin-top: var(--spacing-02);
+    }
+    .bc-btn {
+        display: inline-flex;
+        align-items: center;
+        min-height: 40px;
+        padding: 0 var(--spacing-05);
+        border: 0.5px solid var(--border-muted);
+        color: var(--content-secondary);
+        text-decoration: none;
+        font-size: var(--desktop-body-sm);
+        transition: color 0.15s ease, transform 0.2s ease;
+    }
+    .bc-btn:hover {
+        color: var(--accent);
+    }
+    .bc-btn:active {
+        transform: scale(0.97);
+    }
+    .bc-primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #111;
+        font-weight: 700;
+    }
+    .bc-primary:hover {
+        color: #111;
+        opacity: 0.9;
+    }
+    @media (max-width: 640px) {
+        .bc {
+            grid-template-columns: 1fr;
+            gap: var(--spacing-04);
+            padding: var(--spacing-05) var(--spacing-04);
+        }
+        .bc-cover {
+            width: 110px;
+        }
+        .bc-title {
+            font-size: 1.15rem;
+        }
+        .bc-btn {
+            flex: 1 1 100%;
+            justify-content: center;
+            min-height: 44px;
+        }
+    }
+</style>

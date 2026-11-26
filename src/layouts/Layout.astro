@@ -2,6 +2,9 @@
 import "@new-ui/foundations";
 import AdsLoader from "../components/AdsLoader.astro";
 import books from "../data/books.json";
+import { liveCategories, booksIn, categoryUrl } from "../lib/catalog";
+
+const footerTopics = [...liveCategories].sort((a, b) => booksIn(b).length - booksIn(a).length).slice(0, 10);
 
 export interface Props {
     pageTitle: string;
@@ -128,8 +131,15 @@ const ticker = books.slice(-12).reverse();
     <div id="main-content"><slot /></div>
 
     <footer class="footer" aria-label="Site footer">
+        <nav class="footer-topics" aria-label="حسب الموضوع">
+            <span class="footer-topics-label">حسب الموضوع:</span>
+            {footerTopics.map((c) => <a href={categoryUrl(c)} class="nu-u-link--subtle">{c.name}</a>)}
+            <a href="/categories/" class="nu-u-link--subtle">كل التصنيفات ←</a>
+        </nav>
         <nav class="footer-nav" aria-label="تذييل الصفحة">
             <a href="/" class="nu-u-link--subtle">الرئيسية</a>
+            <span class="footer-separator" aria-hidden="true">·</span>
+            <a href="/categories/" class="nu-u-link--subtle">التصنيفات</a>
             <span class="footer-separator" aria-hidden="true">·</span>
             <a href="https://elhellal.com/" class="nu-u-link--subtle">المقالات</a>
             <span class="footer-separator" aria-hidden="true">·</span>
@@ -564,6 +574,27 @@ const ticker = books.slice(-12).reverse();
     .footer {
         padding: var(--spacing-10) 0;
         text-align: center;
+    }
+    .footer-topics {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: var(--spacing-02) var(--spacing-04);
+        max-width: 56rem;
+        margin: 0 auto var(--spacing-06);
+        padding: 0 var(--spacing-05) var(--spacing-06);
+        border-bottom: 0.5px solid var(--border-muted);
+        font-size: var(--desktop-body-sm);
+    }
+    .footer-topics a {
+        text-decoration: none;
+    }
+    .footer-topics a:hover {
+        color: var(--accent) !important;
+    }
+    .footer-topics-label {
+        color: var(--content-primary);
+        font-family: "ROM-Bold", var(--system-ui);
     }
     .footer-nav {
         display: flex;

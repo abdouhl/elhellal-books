@@ -2,19 +2,24 @@
 import Layout from "../layouts/Layout.astro";
 import books from "../data/books.json";
 import AdUnit from "../components/AdUnit.astro";
+import BookCard from "../components/BookCard.astro";
+import CategoryTile from "../components/CategoryTile.astro";
+import { liveCategories, categoriesOf, booksIn, byPopularity, categoryUrl, CATEGORIES, fmt } from "../lib/catalog";
 
 const PAGE_SIZE = 20;
 const sorted = [...books].sort((a, b) => a.title.localeCompare(b.title, "ar"));
-const fmt = (n: number) => n.toLocaleString("ar-EG");
 
-// A book can sit in several topics: "سيرة ذاتية / أدب رحلات" is both.
-// "رواية تاريخية" and "رواية ديستوبية" collapse into "رواية".
-const topicsOf = (genre: string) => [
-    ...new Set(genre.split(/\s*\/\s*/).map((g) => (g.startsWith("رواية") ? "رواية" : g))),
-];
-const topicCounts = new Map<string, number>();
-for (const b of sorted) for (const t of topicsOf(b.genre)) topicCounts.set(t, (topicCounts.get(t) ?? 0) + 1);
-const topics = [...topicCounts].sort((a, b) => a[0].localeCompare(b[0], "ar"));
+// Sidebar topics are the same BookAuthority-style categories as /categories/.
+const topics = liveCategories
+    .map((c) => [c, booksIn(c).length] as const)
+    .sort((a, b) => b[1] - a[1]);
+
+const popular = byPopularity(books);
+const heroCovers = popular.slice(0, 5);
+const featured = popular.slice(0, 4);
+const tiles = [...liveCategories].filter((c) => c.slug !== "fiction").sort((a, b) => booksIn(b).length - booksIn(a).length).slice(0, 8);
+const bySlug = (slug: string) => CATEGORIES.find((c) => c.slug === slug)!;
+const quick = [bySlug("award-winning"), bySlug("classic"), bySlug("fiction")];
 ---
 
 <Layout
@@ -23,9 +28,45 @@ const topics = [...topicCounts].sort((a, b) => a[0].localeCompare(b[0], "ar"));
     canonicalUrl="https://books.elhellal.com/"
 >
     <main class="page">
-        <header class="intro">
-            <h1>مكتبة الملخصات</h1>
-            <p>الأفكار الرئيسية في أشهر الكتب العربية، تقرؤها في دقائق.</p>
+        <header class="hero">
+            <h1>اعثر على أفضل الكتب في كل موضوع</h1>
+            <p class="hero-sub">ملخصات عربية كاملة لأشهر الكتب، مع أجمل اقتباساتها وسير مؤلفيها.</p>
+            <ul class="hero-covers" role="list">
+                {heroCovers.map((b) => (
+                    <li><a href={`/${b.slug}/`} aria-label={b.title}><img src={b.cover} alt="" width="110" height="165" /></a></li>
+                ))}
+            </ul>
+            <div class="hero-ctas">
+                <a href="/categories/" class="btn btn-primary">تصفّح كل التصنيفات</a>
+                <a href="#all-books" class="btn">كل الكتب ({fmt(books.length)})</a>
+            </div>
+            <nav class="quick" aria-label="قوائم سريعة">
+                {quick.map((c) => <a href={categoryUrl(c)}>{c.name}</a>)}
+            </nav>
+        </header>
+
+        <section class="block" aria-labelledby="topics-title">
+            <header class="block-head">
+                <h2 id="topics-title">تصفّح حسب الموضوع</h2>
+                <a href="/categories/" class="more">كل التصنيفات ←</a>
+            </header>
+            <ul role="list" class="tiles">
+                {tiles.map((c) => <li><CategoryTile category={c} /></li>)}
+            </ul>
+        </section>
+
+        <section class="block" aria-labelledby="featured-title">
+            <header class="block-head">
+                <h2 id="featured-title">ملخصات مختارة</h2>
+            </header>
+            <div class="featured">
+                {featured.map((b) => <BookCard book={b} />)}
+            </div>
+        </section>
+
+        <header class="intro" id="all-books">
+            <h2>مكتبة الملخصات</h2>
+            <p>كل الكتب مرتبة أبجدياً. ابحث أو اختر موضوعاً.</p>
         </header>
 
         <div class="layout">
@@ -39,10 +80,10 @@ const topics = [...topicCounts].sort((a, b) => a[0].localeCompare(b[0], "ar"));
                                 <span class="pill">{fmt(sorted.length)}</span>
                             </button>
                         </li>
-                        {topics.map(([t, n]) => (
+                        {topics.map(([c, n]) => (
                             <li>
-                                <button class="topic" data-topic={t} aria-pressed="false">
-                                    <span class="name">{t}</span>
+                                <button class="topic" data-topic={c.slug} aria-pressed="false">
+                                    <span class="name">{c.name}</span>
                                     <span class="pill">{fmt(n)}</span>
                                 </button>
                             </li>
@@ -66,7 +107,7 @@ const topics = [...topicCounts].sort((a, b) => a[0].localeCompare(b[0], "ar"));
                         <li
                             data-title={b.title}
                             data-author={b.author}
-                            data-topics={topicsOf(b.genre).join("|")}
+                            data-topics={categoriesOf(b).map((c) => c.slug).join("|")}
                         >
                             <a href={`/${b.slug}/`} class="book" aria-label={`${b.title} — ${b.author}`}>
                                 <img src={b.cover} alt="" loading="lazy" />
@@ -169,14 +210,122 @@ const topics = [...topicCounts].sort((a, b) => a[0].localeCompare(b[0], "ar"));
             margin: 0 auto;
             padding: var(--spacing-08) var(--spacing-09) var(--spacing-10);
         }
-        .intro {
-            margin-bottom: var(--spacing-07);
+        .hero {
+            text-align: center;
+            padding: var(--spacing-06) 0 var(--spacing-08);
         }
         h1 {
-            margin: 0 0 var(--spacing-02);
-            font-size: clamp(1.75rem, 4vw, 2.5rem);
+            margin: 0 0 var(--spacing-03);
+            font-size: clamp(1.9rem, 5vw, 3rem);
+            line-height: 1.3;
             color: var(--content-primary);
         }
+        .hero-sub {
+            margin: 0 auto var(--spacing-06);
+            max-width: 36rem;
+            font-size: 1.1rem;
+            line-height: 1.8;
+            color: var(--content-secondary);
+        }
+        .hero-covers {
+            list-style: none;
+            margin: 0 0 var(--spacing-06);
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            gap: var(--spacing-04);
+        }
+        .hero-covers img {
+            display: block;
+            width: 110px;
+            height: auto;
+            aspect-ratio: 2 / 3;
+            object-fit: cover;
+            border-radius: 8px;
+            background: #1a1a1a;
+            box-shadow: 0px 0px 0px 0.5px rgba(255, 255, 255, 0.1), 0px 8px 24px rgba(0, 0, 0, 0.5);
+            transition: transform 0.15s ease;
+        }
+        .hero-covers li:nth-child(odd) img { transform: translateY(8px); }
+        .hero-covers a:hover img { transform: translateY(-4px); }
+        @media (max-width: 640px) {
+            .hero-covers { gap: var(--spacing-02); }
+            .hero-covers img { width: 64px; }
+            .hero-covers li:nth-child(n + 5) { display: none; }
+        }
+        .hero-ctas {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: var(--spacing-03);
+            margin-bottom: var(--spacing-05);
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            min-height: 44px;
+            padding: 0 var(--spacing-06);
+            border: 0.5px solid var(--border-muted);
+            color: var(--content-secondary);
+            text-decoration: none;
+            transition: color 0.15s ease, transform 0.2s ease;
+        }
+        .btn:hover { color: var(--accent); }
+        .btn:active { transform: scale(0.97); }
+        .btn-primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #111;
+            font-weight: 700;
+        }
+        .btn-primary:hover { color: #111; opacity: 0.9; }
+        .quick {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: var(--spacing-02) var(--spacing-05);
+            font-family: var(--monospace);
+            font-size: var(--desktop-caption);
+        }
+        .quick a { color: var(--content-secondary); }
+        .quick a:hover { color: var(--accent); }
+        .block { margin-bottom: var(--spacing-09); }
+        .block-head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            margin-bottom: var(--spacing-05);
+        }
+        .block-head h2, .intro h2 {
+            margin: 0;
+            font-size: 1.5rem;
+            color: var(--content-primary);
+        }
+        .more {
+            font-family: var(--monospace);
+            font-size: var(--desktop-caption);
+            color: var(--content-secondary);
+            text-decoration: none;
+        }
+        .more:hover { color: var(--accent); }
+        .tiles {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: var(--spacing-05);
+        }
+        .featured {
+            display: flex;
+            flex-direction: column;
+            gap: var(--spacing-05);
+        }
+        .intro {
+            margin-bottom: var(--spacing-05);
+            scroll-margin-top: var(--spacing-08);
+        }
+        .intro h2 { margin-bottom: var(--spacing-02); }
         .intro p {
             margin: 0;
             font-family: var(--monospace);

@@ -3,6 +3,7 @@ import Layout from "../layouts/Layout.astro";
 import books from "../data/books.json";
 import AdUnit from "../components/AdUnit.astro";
 import ElhellalArticles from "../components/ElhellalArticles.astro";
+import { authorUrl, bioUrl, quotesOf, categoriesOf, categoryUrl, booksIn, fmt } from "../lib/catalog";
 
 export function getStaticPaths() {
     // Long-form summaries live in src/content/summaries/<slug>.md; books without one fall back to the short entry.
@@ -41,6 +42,14 @@ const related = books
     .slice(0, 4);
 const quotesUrl = book.quotesSlug ? `https://quotes.elhellal.com/book/${encodeURIComponent(book.quotesSlug)}/` : null;
 const pageUrl = `https://books.elhellal.com/${book.slug}/`;
+const aUrl = authorUrl(book.authorSlug);
+const bUrl = bioUrl(book.authorSlug);
+const topQuotes = quotesOf(book)?.top ?? [];
+const lists = categoriesOf(book);
+// Breadcrumb goes through the most specific list (the smallest one).
+const crumb = lists
+    .filter((c) => c.slug !== "award-winning")
+    .sort((a, b) => booksIn(a).length - booksIn(b).length)[0];
 /** Cuts to `max` characters at a word boundary, ending in "…". */
 const clampAtWord = (text: string, max: number) => {
     if (text.length <= max) return text;
@@ -69,7 +78,7 @@ const jsonLd = [
         "@context": "https://schema.org",
         "@type": "Book",
         name: book.title,
-        author: { "@type": "Person", name: book.author },
+        author: { "@type": "Person", name: book.author, ...(aUrl ? { url: aUrl } : {}) },
         inLanguage: "ar",
         url: pageUrl,
         image: book.cover,
@@ -83,7 +92,8 @@ const jsonLd = [
         "@type": "BreadcrumbList",
         itemListElement: [
             { "@type": "ListItem", position: 1, name: "ملخصات كتب", item: "https://books.elhellal.com/" },
-            { "@type": "ListItem", position: 2, name: book.title, item: pageUrl },
+            ...(crumb ? [{ "@type": "ListItem", position: 2, name: crumb.name, item: `https://books.elhellal.com${categoryUrl(crumb)}` }] : []),
+            { "@type": "ListItem", position: crumb ? 3 : 2, name: book.title, item: pageUrl },
         ],
     },
 ];
@@ -100,6 +110,12 @@ const jsonLd = [
         <nav class="breadcrumb" aria-label="مسار التنقل">
             <a href="/">ملخصات كتب</a>
             <span aria-hidden="true">›</span>
+            {crumb && (
+                <>
+                    <a href={categoryUrl(crumb)}>{crumb.name}</a>
+                    <span aria-hidden="true">›</span>
+                </>
+            )}
             <span>{book.title}</span>
         </nav>
 
@@ -110,6 +126,7 @@ const jsonLd = [
                     <a href={amazonSearch} target="_blank" rel="nofollow sponsored noopener">اشترِ من أمازون</a>
                     <a href={goodreadsSearch} target="_blank" rel="nofollow noopener">صفحة Goodreads</a>
                     {quotesUrl && <a href={quotesUrl}>اقتباسات من الكتاب</a>}
+                    {bUrl && <a href={bUrl}>سيرة {book.author}</a>}
                 </div>
                 <AdUnit slot="2951250905" minHeight={250} mobileMinHeight={280} className="side-ad" />
             </aside>
@@ -117,7 +134,7 @@ const jsonLd = [
             <div class="content-col">
                 <p class="genre">{book.genre}{book.year ? ` · ${book.year}` : ""}</p>
                 <h1>{book.title}</h1>
-                <p class="author">بقلم {book.author}</p>
+                <p class="author">بقلم {aUrl ? <a href={aUrl}>{book.author}</a> : book.author}</p>
                 {book.award && <p class="award">🏆 {book.award}</p>}
 
                 {Content ? (
@@ -150,6 +167,30 @@ const jsonLd = [
                     <h2>لمن هذا الكتاب</h2>
                     <p>{book.whoShouldRead}</p>
                 </section>
+
+                {topQuotes.length > 0 && quotesUrl && (
+                    <section class="quotes">
+                        <h2>من اقتباسات الكتاب</h2>
+                        {topQuotes.map((q) => (
+                            <figure>
+                                <blockquote>«{q.text}»</blockquote>
+                                {q.likes > 0 && <figcaption>{fmt(q.likes)} إعجاب على Goodreads</figcaption>}
+                            </figure>
+                        ))}
+                        <a href={quotesUrl} class="more-link">كل اقتباسات «{book.title}» على الهلال ←</a>
+                    </section>
+                )}
+
+                {lists.length > 0 && (
+                    <section>
+                        <h2>ضمن قوائم</h2>
+                        <ul class="lists" role="list">
+                            {lists.map((c) => (
+                                <li><a href={categoryUrl(c)}>أفضل {c.name}</a></li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
             </div>
         </article>
 
@@ -273,6 +314,54 @@ const jsonLd = [
         .author {
             margin: 0 0 var(--spacing-02);
             color: var(--content-secondary);
+        }
+        .author a {
+            color: var(--content-primary);
+        }
+        .author a:hover {
+            color: var(--accent);
+        }
+        .quotes figure {
+            margin: var(--spacing-04) 0 0;
+            padding: var(--spacing-04);
+            border-inline-start: 2px solid var(--accent);
+            background: rgba(255, 255, 255, 0.03);
+        }
+        .quotes blockquote {
+            margin: 0;
+            line-height: 1.9;
+            color: var(--content-secondary);
+        }
+        .quotes figcaption {
+            margin-top: var(--spacing-02);
+            font-family: var(--monospace);
+            font-size: 11px;
+            color: var(--content-secondary-alt);
+        }
+        .more-link {
+            display: inline-block;
+            margin-top: var(--spacing-04);
+            font-family: var(--monospace);
+            font-size: var(--desktop-caption);
+            color: var(--accent);
+        }
+        section ul.lists {
+            list-style: none;
+            padding: 0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--spacing-02);
+        }
+        .lists a {
+            display: inline-block;
+            padding: var(--spacing-02) var(--spacing-04);
+            border: 0.5px solid var(--border-muted);
+            color: var(--content-secondary);
+            text-decoration: none;
+            font-size: var(--desktop-body-sm);
+        }
+        .lists a:hover {
+            color: var(--accent);
         }
         .award {
             display: inline-block;

@@ -1,0 +1,79 @@
+---
+// A category tile: three stacked covers over the name and book count.
+import { type Category, booksIn, categoryUrl, countBooks } from "../lib/catalog";
+
+interface Props {
+    category: Category;
+}
+const { category } = Astro.props;
+const list = booksIn(category);
+---
+
+<a href={categoryUrl(category)} class="tile">
+    <span class="stack" aria-hidden="true">
+        {list.slice(0, 3).map((b) => <img src={b.cover} alt="" loading="lazy" width="56" height="84" />)}
+    </span>
+    <span class="tile-name">{category.name}</span>
+    <span class="tile-count">{countBooks(list.length)}</span>
+</a>
+
+<style>
+    .tile {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        height: 100%;
+        box-sizing: border-box;
+        padding: var(--spacing-05) var(--spacing-03);
+        border-radius: 12px;
+        background: #111;
+        box-shadow:
+            0px 0px 0px 0.5px rgba(255, 255, 255, 0.08),
+            0px 4px 16px rgba(0, 0, 0, 0.4);
+        text-decoration: none;
+        text-align: center;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .tile:is(:hover, :focus-visible) {
+        transform: translateY(-2px);
+        box-shadow:
+            0px 0px 0px 1px rgba(255, 255, 255, 0.15),
+            0px 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    .stack {
+        display: flex;
+        height: 96px;
+        margin-bottom: var(--spacing-02);
+    }
+    .stack img {
+        width: 56px;
+        height: 84px;
+        object-fit: cover;
+        border-radius: 4px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+        background: #1a1a1a;
+    }
+    .stack img + img {
+        margin-inline-start: -28px;
+    }
+    .stack img:nth-child(2) {
+        transform: translateY(5px);
+    }
+    .stack img:nth-child(3) {
+        transform: translateY(10px);
+    }
+    .tile-name {
+        color: var(--content-primary);
+        font-family: "ROM-Bold", var(--system-ui);
+        line-height: 1.5;
+    }
+    .tile:hover .tile-name {
+        color: var(--accent);
+    }
+    .tile-count {
+        font-family: var(--monospace);
+        font-size: 11px;
+        color: var(--content-secondary);
+    }
+</style>
